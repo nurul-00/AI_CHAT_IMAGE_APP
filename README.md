@@ -1,146 +1,133 @@
-# AI Chat & Image Generator (Flutter)
+# AI Chat & Image Generator
 
-A polished Flutter app combining **AI Chat** (LLM-powered conversation) and
-**AI Image Generation** (text-to-image), built on top of the **OpenRouter API**
-(openrouter.ai) — using Google's `google/gemini-flash-latest` for chat and
-`google/gemini-2.5-flash-image` for images.
+A Flutter application for AI chat and image generation, backed by a **FastAPI server** that securely calls **OpenRouter**. The OpenRouter API key stays on the server and is never bundled into the mobile application.
 
-## ✨ Features
+## Features
 
-**Chat**
-- Send messages to an LLM (`google/gemini-flash-latest` by default, configurable) and get real-time replies via OpenRouter's OpenAI-compatible `/chat/completions` endpoint
-- Full conversation history, persisted locally between app launches (`shared_preferences`)
-- Typing indicator while waiting for a response
-- Graceful error bubbles if the API call fails (bad key, no network, rate limit, etc.)
-- Clear-conversation action
+- AI chat with locally persisted conversation history
+- Text-to-image generation with an in-app gallery
+- Light and dark themes
+- Flutter Provider state management
+- FastAPI request validation and sanitized provider errors
+- Configurable chat/image models through server environment variables
+- Automated backend tests and Flutter quality checks through GitHub Actions
 
-**Image Generator**
-- Enter a text prompt and generate an image via OpenRouter's dedicated Image API (`google/gemini-2.5-flash-image` by default)
-- Choose output size (square, landscape, portrait)
-- Images come back as base64 bytes (not URLs) and render instantly with `Image.memory` — no extra network round-trip needed
-- Results shown in a scrollable gallery grid; tap any thumbnail to view it full-screen with its prompt
-- Clear-gallery action
+## Architecture
 
-**Engineering**
-- Clean architecture: `models/ → services/ → providers/ → screens/ + widgets/`
-- `provider` package for state management
-- Centralized `OpenRouterService` wrapping both `/chat/completions` and the dedicated `/images` endpoint
-- API key & model names loaded from `.env` via `flutter_dotenv` (never hard-coded)
-- Light & dark theme support
-- Basic widget test included
-
-## 📁 Project Structure
-
+```text
+Flutter App (Provider)
+        |
+        | HTTPS / JSON
+        v
+FastAPI Backend
+  |-- POST /api/chat
+  |-- POST /api/images
+  |-- GET  /health
+        |
+        | server-side API key
+        v
+OpenRouter API
 ```
+
+## Repository structure
+
+```text
+backend/
+  app/                 FastAPI app, config, schemas, OpenRouter gateway
+  tests/               API tests
+  requirements.txt
+  Dockerfile
 lib/
-├── config/
-│   └── app_config.dart          # API base URL, model names, theme
-├── models/
-│   ├── chat_message.dart
-│   └── generated_image.dart
-├── services/
-│   └── openrouter_service.dart  # All OpenRouter HTTP calls live here
-├── providers/
-│   ├── chat_provider.dart       # Chat state + local persistence
-│   └── image_gen_provider.dart  # Image generation state
-├── screens/
-│   ├── home_screen.dart         # Bottom nav: Chat / Image Gen
-│   ├── chat_screen.dart
-│   └── image_screen.dart
-├── widgets/
-│   ├── chat_bubble.dart
-│   └── typing_indicator.dart
-└── main.dart
-test/
-└── widget_test.dart
-pubspec.yaml
-.env.example                     # Copy to .env and add your key
+  config/              Public client configuration (backend URL only)
+  models/
+  providers/
+  screens/
+  services/            Flutter-to-backend HTTP client
+  widgets/
+.github/workflows/     CI quality checks
 ```
 
-## 🚀 Getting Started
+## Run the backend locally
 
-### 1. Prerequisites
-- Flutter SDK 3.22+ installed ([install guide](https://docs.flutter.dev/get-started/install))
-- A device/emulator, or Chrome for web
-- An OpenAI API key: https://platform.openai.com/api-keys
-
-### 2. Unzip and generate platform folders
-This zip ships the **Dart source only** (no generated `android/`, `ios/`, `web/`
-folders — those are normally machine/SDK-version specific and are regenerated
-on demand). From the project root run:
+Python 3.11+ is recommended (CI uses Python 3.12).
 
 ```bash
-flutter create .
+cd backend
+python -m venv .venv
+# Windows PowerShell: .venv\\Scripts\\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
 ```
 
-This safely adds `android/`, `ios/`, `web/`, etc. around the existing `lib/`
-folder without touching your source code.
+Edit `backend/.env` and set your real `OPENROUTER_API_KEY`. Never commit this file. Then load the environment and start the server:
 
-### 3. Install dependencies
+**Windows PowerShell**
+```powershell
+Get-Content .env | ForEach-Object { if ($_ -match '^([^#][^=]*)=(.*)$') { [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process') } }
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+**macOS/Linux**
+```bash
+set -a && source .env && set +a
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+API documentation: http://localhost:8000/docs
+Health check: http://localhost:8000/health
+
+## Run backend tests
+
+```bash
+cd backend
+pip install -r requirements.txt
+pytest -q
+```
+
+The tests use a fake gateway and do not require a real OpenRouter key or paid API request.
+
+## Run Flutter app
+
+From the repository root:
+
 ```bash
 flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 ```
 
-### 4. Add your API key
-Edit the `.env` file already at the project root (or copy `.env.example` to
-`.env` if it's missing) and set:
+Use the correct backend address for your environment:
 
-```
-OPENROUTER_API_KEY=sk-or-v1-your-real-key-here
-CHAT_MODEL=google/gemini-flash-latest
-IMAGE_MODEL=google/gemini-2.5-flash-image
-SITE_URL=https://example.com
-APP_TITLE=AI Chat & Image Generator
-```
+| Environment | API_BASE_URL |
+|---|---|
+| Android emulator | `http://10.0.2.2:8000` |
+| iOS simulator | `http://127.0.0.1:8000` |
+| Flutter web / desktop on same machine | `http://127.0.0.1:8000` |
+| Physical phone | `http://YOUR_COMPUTER_LAN_IP:8000` |
+| Production | Your HTTPS backend domain |
 
-Get a key at https://openrouter.ai/keys (free account, pay-as-you-go credits).
+Then run Flutter checks:
 
-> The app will show a one-time reminder dialog on launch if the key is still
-> the placeholder value.
->
-> `SITE_URL` / `APP_TITLE` are optional — OpenRouter uses them only to
-> attribute your app on their dashboard/rankings. They don't need to be a
-> real deployed URL.
-
-### 5. Run it
 ```bash
-flutter run
-```
-Pick any connected device, emulator, or `chrome` when prompted.
-
-### 6. Run tests
-```bash
+flutter analyze
 flutter test
 ```
 
-## 🔑 About the API key & security
+## Security notes
 
-- The key is read at runtime from `.env` via `flutter_dotenv` — it is **not**
-  compiled into source control if you keep `.env` in `.gitignore` (already
-  configured).
-- For a production app, don't ship the raw OpenRouter key inside the client
-  binary at all — proxy requests through your own backend so the key never
-  leaves your server. This starter is wired for direct calls to keep the
-  assignment simple and fully functional out of the box.
+- The Flutter client contains only the backend URL; it does not contain an OpenRouter API key.
+- Store `OPENROUTER_API_KEY` in the backend environment or hosting provider's secret manager.
+- Never add `backend/.env` to Git.
+- Use HTTPS in production and restrict `CORS_ORIGINS` to the actual web origins you operate.
+- The current backend includes input limits and safe error messages. Before public production launch, add user authentication, per-user rate limiting/quotas, monitoring, and abuse protection.
+- If a real OpenRouter key was ever committed or shipped in an app build, revoke it and create a replacement.
 
-## 🧩 Customizing
+## Current limitations / next milestones
 
-- Swap models: edit `CHAT_MODEL` / `IMAGE_MODEL` in `.env` — browse slugs at https://openrouter.ai/models.
-- Change the system prompt: `OpenRouterService.sendChatMessage`'s `systemPrompt` parameter, passed from `ChatProvider`.
-- Change image sizes offered: `_sizes` list in `lib/screens/image_screen.dart` (accepts pixel dimensions like `1024x1024` or tiers like `1K`/`2K`/`4K`).
-- Theme colors: `AppConfig` in `lib/config/app_config.dart`.
+- No authentication or persistent server-side user accounts yet.
+- Chat history remains on the device; image gallery persistence is still local/in-memory.
+- Configure production domain, HTTPS, authentication and rate limits before public release.
 
-## 🛠 Troubleshooting
+## License
 
-| Symptom | Fix |
-|---|---|
-| "Missing OpenRouter API key" error bubble | Set `OPENROUTER_API_KEY` in `.env` and hot-restart (not just hot-reload) |
-| 401 from API | Key is invalid/revoked — generate a new one at openrouter.ai/keys |
-| 402 / insufficient credits | Add credits to your OpenRouter account (openrouter.ai/credits) |
-| 429 from API | You've hit a rate limit — free-tier models cap requests/day |
-| Image request fails / 502 | OpenRouter's image billing is all-or-nothing: a failed generation isn't billed, just retry the prompt |
-| `flutter create .` complains about existing files | That's expected/safe — it only adds the missing platform folders |
-
-## 📄 License
-
-Provided as-is for educational/assignment purposes.
+Provided as-is for educational and portfolio purposes.
