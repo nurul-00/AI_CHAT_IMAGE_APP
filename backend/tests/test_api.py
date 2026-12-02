@@ -1,11 +1,10 @@
 import base64
 
-import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from app.gateway import ProviderError
-from app.main import app, get_gateway
+from app.main import app, get_gateway, _REQUESTS
 
 
 class FakeGateway:
@@ -29,6 +28,7 @@ class FailingGateway:
 
 @pytest.fixture
 def client():
+    _REQUESTS.clear()
     app.dependency_overrides[get_gateway] = lambda: FakeGateway()
     with TestClient(app) as test_client:
         yield test_client
