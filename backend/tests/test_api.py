@@ -89,3 +89,13 @@ def test_provider_errors_are_sanitized(client):
     )
     assert response.status_code == 502
     assert response.json()["detail"] == "The AI service is busy. Please try again shortly."
+
+
+def test_rate_limit_blocks_excess_requests(client):
+    payload = {"history": [{"role": "user", "content": "Hello"}]}
+    for _ in range(20):
+        response = client.post("/api/chat", json=payload)
+        assert response.status_code == 200
+
+    response = client.post("/api/chat", json=payload)
+    assert response.status_code == 429
