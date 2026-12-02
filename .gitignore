@@ -48,7 +48,7 @@ ios/
 web/
 linux/
 macos/
-windows/
+
 
 # Backend secrets and Python cache
 backend/.env
