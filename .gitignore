@@ -49,3 +49,9 @@ web/
 linux/
 macos/
 windows/
+
+# Backend secrets and Python cache
+backend/.env
+backend/.venv/
+__pycache__/
+.pytest_cache/
