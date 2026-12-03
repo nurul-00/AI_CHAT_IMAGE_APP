@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,20 +8,23 @@ import '../services/openrouter_service.dart';
 
 class ChatProvider extends ChangeNotifier {
   static const _storageKey = 'chat_history_v1';
+  static const _maxContextMessages = 40;
   final OpenRouterService _service;
   final _uuid = const Uuid();
-
   final List<ChatMessage> _messages = [];
+  late final Future<void> _historyReady;
   bool _isSending = false;
+  bool _isLoadingHistory = true;
   String? _lastError;
 
   ChatProvider({OpenRouterService? service})
       : _service = service ?? OpenRouterService() {
-    _loadHistory();
+    _historyReady = _loadHistory();
   }
 
   List<ChatMessage> get messages => List.unmodifiable(_messages);
   bool get isSending => _isSending;
+  bool get isLoadingHistory => _isLoadingHistory;
   String? get lastError => _lastError;
 
   Future<void> _loadHistory() async {
@@ -30,67 +34,73 @@ class ChatProvider extends ChangeNotifier {
       if (raw != null) {
         final list = jsonDecode(raw) as List<dynamic>;
         _messages.addAll(
-          list.map((e) => ChatMessage.fromJson(e as Map<String, dynamic>)),
+          list.map((item) => ChatMessage.fromJson(item as Map<String, dynamic>)),
         );
-        notifyListeners();
       }
     } catch (_) {
-      // Corrupted local history should never crash the app.
+      // Invalid local history should not prevent the app from opening.
+    } finally {
+      _isLoadingHistory = false;
+      notifyListeners();
     }
   }
 
   Future<void> _saveHistory() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = jsonEncode(_messages.map((m) => m.toJson()).toList());
+      final raw = jsonEncode(_messages.map((message) => message.toJson()).toList());
       await prefs.setString(_storageKey, raw);
     } catch (_) {
-      // Persisting is best-effort; ignore storage failures.
+      // Local persistence is best-effort; the current session remains usable.
     }
   }
 
   Future<void> sendMessage(String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || _isSending) return;
+    await _historyReady;
+    if (_isSending) return;
 
     _lastError = null;
-    final userMessage = ChatMessage(
+    _messages.add(ChatMessage(
       id: _uuid.v4(),
       content: trimmed,
       role: MessageRole.user,
-    );
-    _messages.add(userMessage);
+    ));
     _isSending = true;
     notifyListeners();
-    unawaited(_saveHistory());
+    await _saveHistory();
 
     try {
-      final reply = await _service.sendChatMessage(history: _messages);
-      _messages.add(
-        ChatMessage(
-          id: _uuid.v4(),
-          content: reply,
-          role: MessageRole.assistant,
-        ),
-      );
-    } on OpenRouterException catch (e) {
-      _lastError = e.message;
-      _messages.add(
-        ChatMessage(
-          id: _uuid.v4(),
-          content: e.message,
-          role: MessageRole.assistant,
-          isError: true,
-        ),
-      );
+      final context = _messages
+          .where((message) => !message.isError)
+          .toList(growable: false);
+      final recentContext = context.length > _maxContextMessages
+          ? context.sublist(context.length - _maxContextMessages)
+          : context;
+      final reply = await _service.sendChatMessage(history: recentContext);
+      _messages.add(ChatMessage(
+        id: _uuid.v4(),
+        content: reply,
+        role: MessageRole.assistant,
+      ));
+    } on OpenRouterException catch (error) {
+      _lastError = error.message;
+      _messages.add(ChatMessage(
+        id: _uuid.v4(),
+        content: error.message,
+        role: MessageRole.assistant,
+        isError: true,
+      ));
     } finally {
       _isSending = false;
       notifyListeners();
-      unawaited(_saveHistory());
+      await _saveHistory();
     }
   }
 
   Future<void> clearHistory() async {
+    await _historyReady;
     _messages.clear();
     _lastError = null;
     notifyListeners();
@@ -104,6 +114,3 @@ class ChatProvider extends ChangeNotifier {
     super.dispose();
   }
 }
-
-// Small helper so we don't need to import dart:async just for this.
-void unawaited(Future<void> future) {}

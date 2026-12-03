@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../config/app_config.dart';
 import '../models/chat_message.dart';
@@ -43,7 +43,7 @@ class ChatBubble extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),
@@ -74,7 +74,7 @@ class ChatBubble extends StatelessWidget {
             Text(
               DateFormat('h:mm a').format(message.timestamp),
               style: TextStyle(
-                color: textColor?.withOpacity(0.6),
+                color: textColor?.withValues(alpha: 0.6),
                 fontSize: 11,
               ),
             ),

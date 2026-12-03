@@ -1,28 +1,16 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Centralized app configuration: API keys, model names, and theme.
+/// Public client configuration. Never place provider secrets in this app.
 class AppConfig {
   AppConfig._();
 
-  static String get openRouterApiKey =>
-      dotenv.env['OPENROUTER_API_KEY'] ?? '';
-  static String get chatModel =>
-      dotenv.env['CHAT_MODEL'] ?? 'google/gemini-flash-latest';
-  static String get imageModel =>
-      dotenv.env['IMAGE_MODEL'] ?? 'google/gemini-2.5-flash-image';
+  /// Override per environment with --dart-define=API_BASE_URL=...
+  static const String apiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://10.0.2.2:8000',
+  );
 
-  /// Optional but recommended by OpenRouter for attributing/ranking apps.
-  static String get siteUrl =>
-      dotenv.env['SITE_URL'] ?? 'https://example.com';
-  static String get appTitle =>
-      dotenv.env['APP_TITLE'] ?? 'AI Chat & Image Generator';
-
-  static bool get isApiKeyConfigured =>
-      openRouterApiKey.isNotEmpty &&
-      !openRouterApiKey.contains('your-openrouter-api-key-here');
-
-  static const String baseUrl = 'https://openrouter.ai/api/v1';
+  static const String appTitle = 'AI Chat & Image Generator';
 
   // Brand palette
   static const Color primary = Color(0xFF6C63FF);
@@ -37,10 +25,7 @@ class AppConfig {
       useMaterial3: true,
       brightness: Brightness.light,
       scaffoldBackgroundColor: background,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: primary,
-        brightness: Brightness.light,
-      ),
+      colorScheme: ColorScheme.fromSeed(seedColor: primary),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -50,8 +35,7 @@ class AppConfig {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(24),
           borderSide: BorderSide.none,
@@ -78,8 +62,7 @@ class AppConfig {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: const Color(0xFF1E1E28),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(24),
           borderSide: BorderSide.none,
