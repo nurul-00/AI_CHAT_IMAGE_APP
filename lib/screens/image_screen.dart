@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../config/app_config.dart';
 import '../models/generated_image.dart';
@@ -69,7 +69,7 @@ class _ImageScreenState extends State<ImageScreen> {
                         children: [
                           Expanded(
                             child: DropdownButtonFormField<String>(
-                              value: _selectedSize,
+                              initialValue: _selectedSize,
                               decoration: const InputDecoration(
                                 contentPadding: EdgeInsets.symmetric(
                                     horizontal: 12, vertical: 4),
@@ -179,7 +179,7 @@ class _ImageCard extends StatelessWidget {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(8),
-                color: Colors.black.withOpacity(0.55),
+                color: Colors.black.withValues(alpha: 0.55),
                 child: Text(
                   image.prompt,
                   maxLines: 2,
@@ -239,7 +239,7 @@ class _EmptyGallery extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: AppConfig.secondary.withOpacity(0.1),
+                color: AppConfig.secondary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.image_outlined,
